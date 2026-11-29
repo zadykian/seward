@@ -157,6 +157,19 @@ struct ListedKey: Equatable {
         }
     }
 
+    @Test func aKeysDirectoryThatDoesNotListAnswersAFailureAndNoEmptyList() throws {
+        try withTemporaryDirectory { root throws in
+            try write("", to: root + "/.ssh")
+            let agent = Agent(context: context(root), log: log)
+            #expect(try agent.answer(Data([AgentWire.requestIdentities])) == AgentAnswer.failure)
+            guard case .failed(let reason) = try #require(log.events.first), log.events.count == 1 else {
+                Issue.record("not one failure: \(log.events)")
+                return
+            }
+            #expect(reason.hasPrefix("the keys' directory \(root)/.ssh does not list: "))
+        }
+    }
+
     @Test func answerLoadsTheKeysThroughTheEnclaveItIsGiven() throws {
         try withTemporaryDirectory { root throws in
             let enclave = RecordingEnclave()

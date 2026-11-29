@@ -4,17 +4,18 @@ import Foundation
 enum AgentKeyFiles {
     /// The keys of seward's files in `directory`, by name, each as `load` makes it. A file that is
     /// not seward's is passed over. One of seward's that does not read or load is skipped, and the
-    /// log says why, so that the rest still reach ssh.
+    /// log says why, so that the rest still reach ssh. A missing directory holds no key, and one
+    /// that is there and does not list throws: the agent then knows of no key, and of none missing.
     static func keys(
         in directory: KeyDirectory, log: any AgentLog, load: (KeyName, KeyFile) throws -> AgentKey
-    ) -> [AgentKey] {
-        guard KeyDirectory.exists(directory.path) else { return [] }
+    ) throws -> [AgentKey] {
+        var info = stat()
+        if lstat(directory.path, &info) != 0 && errno == ENOENT { return [] }
         let entries: [String]
         do {
             entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         } catch {
-            log.record(.failed("the keys' directory \(directory.path) does not list: \(error.localizedDescription)"))
-            return []
+            throw AgentKeysError(path: directory.path, reason: error.localizedDescription)
         }
         var keys: [AgentKey] = []
         for name in entries.sorted().compactMap(KeyName.init) {
@@ -48,6 +49,14 @@ enum AgentKeyFiles {
             throw AgentKeyFileError.unopened(error.code)
         }
     }
+}
+
+/// Why the agent has no keys to answer with: their directory is there and does not list.
+struct AgentKeysError: Error, Equatable, CustomStringConvertible {
+    let path: String
+    let reason: String
+
+    var description: String { "the keys' directory \(path) does not list: \(reason)" }
 }
 
 /// Why a key's file does not read, for the log's line of its path.

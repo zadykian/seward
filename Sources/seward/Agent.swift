@@ -24,7 +24,8 @@ protocol AgentLog {
 /// one, and refuses every other request.
 struct Agent {
     /// The keys as they are at a request: read again at each, so that a new key needs no restart.
-    let keys: () -> [AgentKey]
+    /// It throws where they do not read, which is not a directory with no key.
+    let keys: () throws -> [AgentKey]
     let log: any AgentLog
 
     /// The answer to a message, its type and contents. Throws where it is cut short, as the
@@ -32,12 +33,24 @@ struct Agent {
     func answer(_ message: Data) throws -> Data {
         switch try AgentRequest(message) {
         case .identities:
-            return AgentAnswer.identities(keys())
+            guard let keys = readKeys() else { return AgentAnswer.failure }
+            return AgentAnswer.identities(keys)
         case .sign(key: let blob, data: let data, flags: _):
-            guard let key = keys().first(where: { $0.blob == blob }) else { return AgentAnswer.failure }
+            guard let key = readKeys()?.first(where: { $0.blob == blob }) else { return AgentAnswer.failure }
             return sign(data, with: key)
         case .other:
             return AgentAnswer.failure
+        }
+    }
+
+    /// The keys, or nil with the log's line where they do not read. ssh then gets a failure, and
+    /// not an agent that holds no key, which it would take as the truth.
+    private func readKeys() -> [AgentKey]? {
+        do {
+            return try keys()
+        } catch {
+            log.record(.failed("\(error)"))
+            return nil
         }
     }
 
