@@ -7,7 +7,7 @@ extension Agent {
     init(context: Context, log: any AgentLog) {
         self.init(
             keys: {
-                AgentKeyFiles.keys(in: context.keys, log: log) { name, file in
+                try AgentKeyFiles.keys(in: context.keys, log: log) { name, file in
                     let key = try SigningKey.load(file, enclave: context.enclave)
                     return AgentKey(name: name.value, blob: SSHPublicKey(key.publicKey).blob) { data in
                         try key.signature(for: data).rawRepresentation

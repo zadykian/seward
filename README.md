@@ -82,7 +82,8 @@ nobody answers on, as a stopped agent leaves. It exits 1 where another agent hol
 answers on the socket, or where something other than a socket is at its path. So it does where
 `~/.ssh` is not the user's alone to write to, as keygen refuses it. It reads the keys at
 each request, so that a new key needs no restart. It serves no key whose file `list` marks
-`error`, and its log says why.
+`error`, and its log says why. Where `~/.ssh` does not list, it answers ssh with a failure, and
+never with an empty list of keys.
 
 ssh takes a key from the agent by its `.pub`, in `~/.ssh/config`:
 
@@ -99,6 +100,10 @@ agent's lines go to standard error and to the unified log:
 ```sh
 log show --predicate 'subsystem == "seward"'
 ```
+
+The unified log holds every line. Standard error loses one that it cannot take at once, as a pipe
+that nobody reads cannot, so that no signature waits for it. Started with standard input, output
+or error closed, the agent opens `/dev/null` in its place, so that no connection takes its number.
 
 ## Build and test
 

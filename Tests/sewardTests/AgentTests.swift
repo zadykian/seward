@@ -51,6 +51,14 @@ struct TestFailure: Error, CustomStringConvertible {
         #expect(log.events.isEmpty)
     }
 
+    @Test func keysThatDoNotReadAnswerAFailureAndNeverAnEmptyList() throws {
+        let agent = Agent(keys: { throw TestFailure(description: "the keys' directory does not list") }, log: log)
+        #expect(try agent.answer(Data([11])) == AgentAnswer.failure)
+        #expect(try agent.answer(signRequest(Data([1, 2]), Data("to sign".utf8))) == AgentAnswer.failure)
+        let line = AgentEvent.failed("the keys' directory does not list")
+        #expect(log.events == [line, line])
+    }
+
     @Test func aSignRequestSignsWithTheKeyThatItsBlobNamesAndLogsIt() throws {
         let answer = try agent.answer(signRequest(Data([1, 2]), Data("to sign".utf8)))
         #expect(answer == AgentAnswer.signature(Self.raw))

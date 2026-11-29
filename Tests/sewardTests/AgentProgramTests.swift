@@ -29,20 +29,35 @@ import Testing
         }
     }
 
+    /// Signs a file of the home's through the agent by ssh-keygen, and verifies the signature
+    /// against the key's `.pub`.
+    private func signAndVerify(in home: TestHome) throws {
+        let data = home.path + "/data"
+        try write("signed through seward\n", to: data)
+        let signed = try home.run(
+            "/usr/bin/ssh-keygen", ["-Y", "sign", "-n", "file", "-f", home.path + "/.ssh/work.pub", data],
+            environment: ["SSH_AUTH_SOCK": home.socket])
+        #expect(signed.status == 0, "\(signed.errors)")
+        let publicKey = try String(contentsOfFile: home.path + "/.ssh/work.pub", encoding: .utf8)
+        try write("seward-test " + publicKey, to: home.path + "/allowed_signers")
+        let verify = ["-Y", "verify", "-f", home.path + "/allowed_signers", "-I", "seward-test", "-n", "file"]
+        let verified = try home.run("/usr/bin/ssh-keygen", verify + ["-s", data + ".sig"], input: data)
+        #expect(verified.status == 0, "\(verified.errors)")
+    }
+
     @Test func sshKeygenSignsThroughTheAgentAndItsSignatureVerifies() throws {
         try withAgent { home, agent in
-            let data = home.path + "/data"
-            try write("signed through seward\n", to: data)
-            let signed = try home.run(
-                "/usr/bin/ssh-keygen", ["-Y", "sign", "-n", "file", "-f", home.path + "/.ssh/work.pub", data],
-                environment: ["SSH_AUTH_SOCK": home.socket])
-            #expect(signed.status == 0, "\(signed.errors)")
+            try signAndVerify(in: home)
             #expect(agent.errors == "seward: signed with the key work\n")
-            let publicKey = try String(contentsOfFile: home.path + "/.ssh/work.pub", encoding: .utf8)
-            try write("seward-test " + publicKey, to: home.path + "/allowed_signers")
-            let verify = ["-Y", "verify", "-f", home.path + "/allowed_signers", "-I", "seward-test", "-n", "file"]
-            let verified = try home.run("/usr/bin/ssh-keygen", verify + ["-s", data + ".sig"], input: data)
-            #expect(verified.status == 0, "\(verified.errors)")
+        }
+    }
+
+    @Test func anAgentStartedWithItsStandardDescriptorsClosedSendsNoLogLineToAClient() throws {
+        // A connection would take standard error's number, and the line of a signature would go
+        // to ssh-keygen ahead of its answer.
+        try withAgent(standardDescriptors: false) { home, agent in
+            try signAndVerify(in: home)
+            #expect(agent.errors.isEmpty)
         }
     }
 
@@ -201,14 +216,18 @@ import Testing
 
     /// Runs `body` with a home that holds the key `work` and an agent that serves it, which it
     /// stops after. `descriptors` bounds the agent's open files, by a shell's ulimit that exec keeps.
-    private func withAgent(descriptors: Int? = nil, _ body: (TestHome, Started) throws -> Void) throws {
+    /// Without `standardDescriptors`, the shell closes the agent's three before it starts.
+    private func withAgent(
+        descriptors: Int? = nil, standardDescriptors: Bool = true, _ body: (TestHome, Started) throws -> Void
+    ) throws {
         try withShortDirectory { path in
             let home = TestHome(path: path)
             let keygen = try home.run(TestHome.seward, ["keygen", "--store", "file", "work"])
             try #require(keygen.status == 0, "\(keygen.errors)")
             let agent: Started
-            if let descriptors {
-                let script = "ulimit -n \(descriptors) && exec \"$0\" agent"
+            if descriptors != nil || !standardDescriptors {
+                let limit = descriptors.map { "ulimit -n \($0) && " } ?? ""
+                let script = limit + "exec \"$0\" agent" + (standardDescriptors ? "" : " <&- >&- 2>&-")
                 agent = try home.start("/bin/sh", ["-c", script, TestHome.seward])
             } else {
                 agent = try home.start(TestHome.seward, ["agent"])

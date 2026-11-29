@@ -12,8 +12,8 @@ private struct LoadRefused: Error, CustomStringConvertible {
     private let log = RecordingLog()
 
     /// The keys' names in `ROOT/.ssh`, each loaded as its file's key bytes, but for `refused`.
-    private func names(_ root: String) -> [String] {
-        AgentKeyFiles.keys(in: KeyDirectory(path: root + "/.ssh"), log: log) { name, file in
+    private func names(_ root: String) throws -> [String] {
+        try AgentKeyFiles.keys(in: KeyDirectory(path: root + "/.ssh"), log: log) { name, file in
             guard file.key != Data("refused".utf8) else { throw LoadRefused() }
             return AgentKey(name: name.value, blob: file.key) { _ in Data() }
         }.map(\.name)
@@ -30,7 +30,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
 
     @Test func aMissingDirectoryHoldsNoKey() throws {
         try withTemporaryDirectory { root throws in
-            #expect(names(root).isEmpty)
+            #expect(try names(root).isEmpty)
             #expect(log.events.isEmpty)
         }
     }
@@ -40,7 +40,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
             try keyFile("work", in: root, store: .enclave)
             try keyFile("home", in: root, store: .file)
             try keyFile("Laptop-2.old", in: root)
-            #expect(names(root) == ["Laptop-2.old", "home", "work"])
+            #expect(try names(root) == ["Laptop-2.old", "home", "work"])
             #expect(log.events.isEmpty)
         }
     }
@@ -56,7 +56,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
             for name in [".hidden", "work.pub", "agent.sock", "a b", "-dash"] {
                 try keyFile(name, in: root)
             }
-            #expect(names(root) == ["work"])
+            #expect(try names(root) == ["work"])
             #expect(log.events.isEmpty)
         }
     }
@@ -69,7 +69,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
             #expect(symlink(keys + "/nowhere", keys + "/broken") == 0)
             #expect(mkfifo(keys + "/pipe", 0o600) == 0)
             #expect(mkdir(keys + "/directory", 0o700) == 0)
-            #expect(names(root) == ["work"])
+            #expect(try names(root) == ["work"])
             #expect(log.events.isEmpty)
         }
     }
@@ -82,7 +82,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
             try write("seward-key 1 file\n!\n", to: keys + "/c-damaged")
             let refused = try keyFile("d-refused", in: root, key: "refused")
             try keyFile("e-home", in: root)
-            #expect(names(root) == ["a-work", "e-home"])
+            #expect(try names(root) == ["a-work", "e-home"])
             #expect(
                 log.events == [
                     .skipped(path: keys + "/b-newer", reason: "\(KeyFileError.newer(version: "2"))"),
@@ -102,9 +102,9 @@ private struct LoadRefused: Error, CustomStringConvertible {
             // does not read.
             let header = "seward-key 1 file\n"
             try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count), to: path)
-            _ = names(root)
+            _ = try names(root)
             try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count + 1), to: path)
-            #expect(names(root).isEmpty)
+            #expect(try names(root).isEmpty)
             #expect(
                 log.events == [
                     .skipped(path: path, reason: "\(KeyFileError.damaged("its second line is no key in base64"))"),
@@ -118,7 +118,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
             let path = try keyFile("work", in: root)
             try keyFile("home", in: root)
             #expect(chmod(path, 0o640) == 0)
-            #expect(names(root) == ["home"])
+            #expect(try names(root) == ["home"])
             #expect(log.events == [.skipped(path: path, reason: "\(KeyFileError.exposed(mode: "0640"))")])
         }
     }
@@ -128,20 +128,19 @@ private struct LoadRefused: Error, CustomStringConvertible {
         try withTemporaryDirectory { root throws in
             let path = try keyFile("work", in: root)
             #expect(chmod(path, 0) == 0)
-            #expect(names(root).isEmpty)
+            #expect(try names(root).isEmpty)
             #expect(log.events == [.skipped(path: path, reason: "\(AgentKeyFileError.unopened(EACCES))")])
         }
     }
 
-    @Test func aKeysDirectoryThatDoesNotListIsLogged() throws {
+    @Test func aKeysDirectoryThatDoesNotListThrowsAndAMissingOneHoldsNoKey() throws {
         try withTemporaryDirectory { root throws in
+            #expect(try names(root).isEmpty)
             try write("", to: root + "/.ssh")
-            #expect(names(root).isEmpty)
-            guard case .failed(let reason) = try #require(log.events.first) else {
-                Issue.record("not a failure: \(log.events)")
-                return
-            }
-            #expect(reason.hasPrefix("the keys' directory \(root)/.ssh does not list: "))
+            let error = try #require(throws: AgentKeysError.self) { try names(root) }
+            #expect(error.path == root + "/.ssh")
+            #expect("\(error)".hasPrefix("the keys' directory \(root)/.ssh does not list: "))
+            #expect(log.events.isEmpty)
         }
     }
 }

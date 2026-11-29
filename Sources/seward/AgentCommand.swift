@@ -8,6 +8,7 @@ enum AgentCommand {
         guard arguments.isEmpty else {
             return Outcome(status: .usage, errors: "seward: agent takes no argument\n" + Cli.usage)
         }
+        openStandardDescriptors()
         // A client that closes before its answer fails that write alone, rather than ending the
         // agent, as OpenSSH's agent does.
         signal(SIGPIPE, SIG_IGN)
@@ -17,6 +18,21 @@ enum AgentCommand {
         } catch {
             log.record(.failed("\(error)"))
             return Outcome(status: .failure)
+        }
+    }
+
+    /// Opens `/dev/null` on each of standard input, output and error that the agent was started
+    /// without. The lock, the socket or a connection would else take its number, and a line meant
+    /// for standard error would reach a client inside its answer.
+    private static func openStandardDescriptors() {
+        for descriptor in [STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO]
+        where fcntl(descriptor, F_GETFD) == -1 && errno == EBADF {
+            // open gives the lowest free number, which is this one, as each below it is open.
+            let opened = open("/dev/null", O_RDWR)
+            if opened >= 0 && opened != descriptor {
+                dup2(opened, descriptor)
+                close(opened)
+            }
         }
     }
 
