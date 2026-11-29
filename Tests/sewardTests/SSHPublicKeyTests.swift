@@ -25,4 +25,19 @@ import Testing
         #expect(line == "ecdsa-sha2-nistp256 \(key.blob.base64EncodedString()) work\n")
         #expect(line.hasPrefix("ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABB"))
     }
+
+    @Test func theLineThatSewardWritesForANameIsKnownAndNoOtherIs() {
+        let key = SSHPublicKey(point: point)
+        let blob = key.blob.base64EncodedString()
+        #expect(SSHPublicKey.isLine(key.line(comment: "work"), comment: "work"))
+        // ssh-keygen's comment is a user at a host, and another key's name is not this one's.
+        #expect(!SSHPublicKey.isLine(key.line(comment: "me@mac"), comment: "work"))
+        #expect(!SSHPublicKey.isLine(key.line(comment: "home"), comment: "work"))
+        #expect(!SSHPublicKey.isLine("ecdsa-sha2-nistp256 \(blob) work", comment: "work"))
+        #expect(!SSHPublicKey.isLine("ecdsa-sha2-nistp256 \(blob) work\nmore\n", comment: "work"))
+        #expect(!SSHPublicKey.isLine("ecdsa-sha2-nistp256 \(blob)\n", comment: "work"))
+        #expect(!SSHPublicKey.isLine("ecdsa-sha2-nistp256 AAAA work\n", comment: "work"))
+        #expect(!SSHPublicKey.isLine("ssh-ed25519 \(blob) work\n", comment: "work"))
+        #expect(!SSHPublicKey.isLine("", comment: "work"))
+    }
 }
