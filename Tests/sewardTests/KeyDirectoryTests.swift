@@ -22,6 +22,31 @@ import Testing
         }
     }
 
+    @Test(arguments: [0o775, 0o757, 0o1777] as [mode_t])
+    func aDirectoryThatOthersMayWriteToIsRefused(mode: mode_t) throws {
+        try withTemporaryDirectory { root throws in
+            let keys = KeyDirectory(path: root)
+            for own in [0o700, 0o755, 0o750] as [mode_t] {
+                #expect(chmod(root, own) == 0)
+                try keys.requireOwn()
+            }
+            #expect(chmod(root, mode) == 0)
+            #expect(throws: KeyDirectoryError.writable(root, mode: KeyDirectory.octal(mode))) {
+                try keys.requireOwn()
+            }
+            #expect(KeyDirectory.octal(0o775) == "0775" && KeyDirectory.octal(0o1777) == "1777")
+        }
+    }
+
+    @Test func aDirectoryOfAnotherUserIsRefusedAndAMissingOnePasses() throws {
+        try withTemporaryDirectory { root throws in
+            #expect(throws: KeyDirectoryError.otherOwner(root)) {
+                try KeyDirectory(path: root).requireOwn(user: geteuid() + 1)
+            }
+            try KeyDirectory(path: root + "/.ssh").requireOwn(user: geteuid() + 1)
+        }
+    }
+
     @Test(arguments: [0o600, 0o644] as [mode_t])
     func aNewFileHoldsItsContentsWithItsModeAndNothingElseIsLeft(mode: mode_t) throws {
         try withTemporaryDirectory { root throws in

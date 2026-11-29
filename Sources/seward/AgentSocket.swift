@@ -10,9 +10,10 @@ struct AgentSocket {
 
     /// Takes the lock, then binds the socket: it replaces a socket that nobody answers on, and
     /// refuses one that an agent answers on and anything that is no socket. It makes a missing
-    /// keys' directory, 0700, as keygen does.
+    /// keys' directory, 0700, as keygen does, and refuses one that another user owns or may write to.
     init(in keys: KeyDirectory) throws {
         try keys.create()
+        try keys.requireOwn()
         let lockPath = keys.path + "/seward.lock"
         let lock = open(lockPath, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw SystemError(path: lockPath, code: errno) }

@@ -98,6 +98,30 @@ import Testing
         }
     }
 
+    @Test(arguments: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPubOfAnotherTool me@mac\n", "home.pub", "link"])
+    func aPublicKeyAloneThatSewardDidNotWriteStays(other: String) throws {
+        try withTemporaryDirectory { root throws in
+            makePairs(in: root)
+            let keys = root + "/.ssh"
+            #expect(unlink(keys + "/work") == 0)
+            #expect(unlink(keys + "/work.pub") == 0)
+            switch other {
+            case "home.pub":
+                // Another key's line is seward's, but its comment is not this name.
+                let line = try String(contentsOfFile: keys + "/home.pub", encoding: .utf8)
+                try write(line, to: keys + "/work.pub")
+            case "link": #expect(symlink(keys + "/home.pub", keys + "/work.pub") == 0)
+            default: try write(other, to: keys + "/work.pub")
+            }
+            let prompt = ScriptedPrompt(["work"])
+            let outcome = seward(["remove", "work"], in: root, prompt: prompt)
+            let errors = "seward: \(RemoveError.publicKeyNotSeward(keys + "/work.pub"))\n"
+            #expect(outcome == Outcome(status: .failure, errors: errors))
+            #expect(prompt.questions.isEmpty)
+            #expect(try names(in: keys) == ["home", "home.pub", "work.pub"])
+        }
+    }
+
     @Test func aKeyWithNoFileIsAFailureThatAsksNothing() throws {
         try withTemporaryDirectory { root throws in
             makePairs(in: root)
@@ -144,6 +168,22 @@ import Testing
             let errors = "seward: \(RemoveError.notSeward(keys + "/work"))\n"
             #expect(outcome == Outcome(status: .failure, errors: errors))
             #expect(try names(in: keys) == ["home", "home.pub", "work", "work.pub"])
+        }
+    }
+
+    @Test func aPublicKeyAloneReplacedWhileThePersonTypesIsNotDeleted() throws {
+        try withTemporaryDirectory { root throws in
+            makePairs(in: root)
+            let keys = root + "/.ssh"
+            #expect(unlink(keys + "/work") == 0)
+            let prompt = ReplacingPrompt(answer: "work") {
+                _ = unlink(keys + "/work.pub")
+                try? write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPubOfAnotherTool me@mac\n", to: keys + "/work.pub")
+            }
+            let outcome = seward(["remove", "work"], in: root, prompt: prompt)
+            let errors = "seward: \(RemoveError.publicKeyNotSeward(keys + "/work.pub"))\n"
+            #expect(outcome == Outcome(status: .failure, errors: errors))
+            #expect(try names(in: keys) == ["home", "home.pub", "work.pub"])
         }
     }
 }

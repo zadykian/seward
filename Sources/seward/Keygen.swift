@@ -19,9 +19,11 @@ enum Keygen {
         }
     }
 
-    /// Writes what is missing of the pair, and returns the `.pub`'s line.
+    /// Writes what is missing of the pair, and returns the `.pub`'s line. It writes nothing to a
+    /// keys' directory that another user owns or may write to.
     private static func make(_ call: KeygenCall, context: Context) throws -> String {
         let keys = context.keys
+        try keys.requireOwn()
         let keyPath = keys.keyPath(call.name)
         let publicKeyPath = keys.publicKeyPath(call.name)
         if KeyDirectory.exists(keyPath) {
@@ -29,6 +31,8 @@ enum Keygen {
             return try writePublicKey(of: key, name: call.name, keys: keys)
         }
         if KeyDirectory.exists(publicKeyPath) {
+            // Another tool's `.pub`, whose key lives elsewhere, is not seward's to remove.
+            guard try keys.holdsSewardPublicKey(call.name) else { throw KeygenError.notSeward(publicKeyPath) }
             throw KeygenError.publicKeyAlone(publicKeyPath, call.name)
         }
         let key = try makeKey(call.store, enclave: context.enclave)

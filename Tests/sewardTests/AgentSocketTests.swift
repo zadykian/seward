@@ -16,6 +16,16 @@ import Testing
         }
     }
 
+    @Test func aDirectoryThatOthersMayWriteToGetsNoLockAndNoSocket() throws {
+        try withShortDirectory { home throws in
+            #expect(chmod(home, 0o775) == 0)
+            #expect(throws: KeyDirectoryError.writable(home, mode: "0775")) {
+                try AgentSocket(in: KeyDirectory(path: home))
+            }
+            #expect(try names(in: home).isEmpty)
+        }
+    }
+
     @Test func aSecondAgentFindsTheLockHeld() throws {
         try withShortDirectory { home in
             let keys = KeyDirectory(path: home)
