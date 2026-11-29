@@ -75,17 +75,18 @@ import Testing
         try withTemporaryDirectory { root throws in
             let contents = Data("seward-key 1 file\nAAAA\n".utf8)
             try contents.write(to: URL(fileURLWithPath: root + "/work"))
-            #expect(try KeyDirectory.sewardFileContents(root + "/work") == contents)
-            #expect(try KeyDirectory.sewardFileContents(root + "/work", upTo: 12) == contents.prefix(12))
+            #expect(try KeyDirectory.keyFileContents(root + "/work") == contents)
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
             try write("-----BEGIN OPENSSH PRIVATE KEY-----\n", to: root + "/home")
-            #expect(try KeyDirectory.sewardFileContents(root + "/home") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/home") == nil)
+            #expect(try KeyDirectory.isSewardFile(root + "/home") == false)
             #expect(mkdir(root + "/folder", 0o700) == 0)
-            #expect(try KeyDirectory.sewardFileContents(root + "/folder") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/folder") == nil)
             #expect(symlink(root + "/work", root + "/link") == 0 && symlink(root + "/none", root + "/broken") == 0)
-            #expect(try KeyDirectory.sewardFileContents(root + "/link") == nil)
-            #expect(try KeyDirectory.sewardFileContents(root + "/broken") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/link") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/broken") == nil)
             #expect(throws: SystemError(path: root + "/none", code: ENOENT)) {
-                try KeyDirectory.sewardFileContents(root + "/none")
+                try KeyDirectory.keyFileContents(root + "/none")
             }
         }
     }
@@ -112,7 +113,7 @@ import Testing
             try Data("contents\n".utf8).write(to: URL(fileURLWithPath: root + "/work"))
             #expect(chmod(root + "/work", 0) == 0)
             #expect(throws: SystemError(path: root + "/work", code: EACCES)) {
-                try KeyDirectory.sewardFileContents(root + "/work")
+                try KeyDirectory.keyFileContents(root + "/work")
             }
         }
     }

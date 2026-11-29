@@ -15,6 +15,9 @@ struct KeyFile: Equatable {
     static let tag = "seward-key"
     /// The version that this seward writes. It reads each one up to this.
     static let version = 1
+    /// The largest key's file that seward reads. A key's file is under a kilobyte, and a file of
+    /// the keys' directory may be anything.
+    static let maximumSize = 64 * 1024
 
     var store: Store
     /// CryptoKit's `dataRepresentation` of an enclave's key, or `rawRepresentation` of a software key.
@@ -75,12 +78,14 @@ enum KeyFileError: Error, Equatable, CustomStringConvertible {
     /// the file's digits, of any size.
     case newer(version: String)
     case damaged(String)
+    case tooLarge
 
     var description: String {
         switch self {
         case .notSeward: "it is not a key of seward's"
         case .newer(let version): "its version, \(version), is newer than this seward reads: update seward"
         case .damaged(let reason): "the key's file is damaged: \(reason)"
+        case .tooLarge: "it is over the \(KeyFile.maximumSize) bytes that seward reads of a key's file"
         }
     }
 }

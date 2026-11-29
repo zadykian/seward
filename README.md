@@ -55,8 +55,9 @@ the file, with no header. A line holds the name, the type, the fingerprint as `s
 prints it, and the store, with a tab between. Any other file is skipped.
 
 A file that does not load, as another Mac's, a damaged one or one of a newer format, has the store
-`error` and `-` for its type and fingerprint. So has a file that cannot be read. Its reason goes to
-the errors' stream, and `list` exits 1 once it has listed every file.
+`error` and `-` for its type and fingerprint. So has a file that cannot be read, and one over
+64 KiB, which no key's file is. Its reason goes to the errors' stream, and `list` exits 1 once it
+has listed every file.
 
 `seward remove NAME` deletes whichever of `~/.ssh/NAME` and `~/.ssh/NAME.pub` exist, once you type
 the name again. `--yes` skips the question. With no terminal and no `--yes`, the call is wrong and

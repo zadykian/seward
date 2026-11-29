@@ -101,14 +101,14 @@ private struct LoadRefused: Error, CustomStringConvertible {
             // No key's file is this long, so one at the bound reads and is damaged, and one past it
             // does not read.
             let header = "seward-key 1 file\n"
-            try write(header + String(repeating: "k", count: AgentKeyFiles.maximumSize - header.count), to: path)
+            try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count), to: path)
             _ = names(root)
-            try write(header + String(repeating: "k", count: AgentKeyFiles.maximumSize - header.count + 1), to: path)
+            try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count + 1), to: path)
             #expect(names(root).isEmpty)
             #expect(
                 log.events == [
                     .skipped(path: path, reason: "\(KeyFileError.damaged("its second line is no key in base64"))"),
-                    .skipped(path: path, reason: "\(AgentKeyFileError.tooLarge)"),
+                    .skipped(path: path, reason: "\(KeyFileError.tooLarge)"),
                 ])
         }
     }

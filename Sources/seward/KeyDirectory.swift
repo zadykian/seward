@@ -16,10 +16,32 @@ struct KeyDirectory {
         return lstat(path, &info) == 0
     }
 
-    /// The contents of the regular file at `path` where it is seward's, up to `limit` bytes, or nil
-    /// for anything else: a link, a directory or a pipe, which seward never follows or reads, or
-    /// another tool's file, of which it reads no further than the tag.
-    static func sewardFileContents(_ path: String, upTo limit: Int = .max) throws -> Data? {
+    /// The contents of the key's file at `path` where it is seward's, or nil for anything else: a
+    /// link, a directory or a pipe, which seward never follows or reads, or another tool's file,
+    /// of which it reads no further than the tag. One over `KeyFile.maximumSize` is refused.
+    static func keyFileContents(_ path: String) throws -> Data? {
+        try withRegularFile(path) { descriptor, _ -> Data? in
+            let limit = KeyFile.maximumSize + 1
+            guard let contents = try sewardContents(of: descriptor, path: path, upTo: limit) else { return nil }
+            guard contents.count < limit else { throw KeyFileError.tooLarge }
+            return contents
+        }
+    }
+
+    /// Whether the regular file at `path` is seward's, by its tag: no byte past the tag's is read,
+    /// so a file of any size answers.
+    static func isSewardFile(_ path: String) throws -> Bool {
+        let tag = try withRegularFile(path) { descriptor, _ -> Data? in
+            try sewardContents(of: descriptor, path: path, upTo: KeyFile.tag.utf8.count + 1)
+        }
+        return tag != nil
+    }
+
+    /// Runs `body` on the regular file at `path`, opened to read, with what the system says of it,
+    /// or returns nil for anything else.
+    private static func withRegularFile<Value>(
+        _ path: String, _ body: (Int32, stat) throws -> Value?
+    ) throws -> Value? {
         var info = stat()
         guard lstat(path, &info) == 0 else { throw SystemError(path: path, code: errno) }
         guard info.st_mode & S_IFMT == S_IFREG else { return nil }
@@ -30,7 +52,7 @@ struct KeyDirectory {
         defer { close(descriptor) }
         guard fstat(descriptor, &info) == 0 else { throw SystemError(path: path, code: errno) }
         guard info.st_mode & S_IFMT == S_IFREG else { return nil }
-        return try sewardContents(of: descriptor, path: path, upTo: limit)
+        return try body(descriptor, info)
     }
 
     /// What is left of `descriptor`, up to `limit` bytes, where it starts with seward's tag, or nil
