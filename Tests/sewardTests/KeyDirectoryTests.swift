@@ -91,6 +91,19 @@ import Testing
         }
     }
 
+    @Test func aKeysFileIsReadUpToTheBoundAndRefusedPastIt() throws {
+        try withTemporaryDirectory { root throws in
+            let header = "seward-key 1 file\n"
+            let atBound = header + String(repeating: "k", count: KeyFile.maximumSize - header.count)
+            try write(atBound, to: root + "/work")
+            #expect(try KeyDirectory.keyFileContents(root + "/work") == Data(atBound.utf8))
+            try write(atBound + "k", to: root + "/work")
+            #expect(throws: KeyFileError.tooLarge) { try KeyDirectory.keyFileContents(root + "/work") }
+            // remove reads the tag alone, so a file of any size is still seward's to it.
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
+        }
+    }
+
     @Test func anotherToolsFileIsReadNoFurtherThanTheTagsBytes() throws {
         let other = Data("-----BEGIN OPENSSH PRIVATE KEY-----\n".utf8)
         let seward = Data("seward-key 1 file\nAAAA\n".utf8)
