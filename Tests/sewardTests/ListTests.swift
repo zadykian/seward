@@ -87,6 +87,17 @@ import Testing
         }
     }
 
+    @Test func aKeysFileThatItsModeOpensToOthersHasTheStoreError() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            _ = seward(["keygen", "--store", "file", "open"], in: root)
+            #expect(chmod(keys + "/open", 0o644) == 0)
+            let outcome = seward(["list"], in: root)
+            let errors = "seward: \(keys)/open: \(KeyFileError.exposed(mode: "0644"))\n"
+            #expect(outcome == Outcome(status: .failure, output: "open\t-\t-\terror\n", errors: errors))
+        }
+    }
+
     @Test(.enabled(if: geteuid() != 0, "root reads every file"))
     func aFileThatCannotBeReadHasTheStoreErrorAndListExitsOne() throws {
         try withTemporaryDirectory { root throws in

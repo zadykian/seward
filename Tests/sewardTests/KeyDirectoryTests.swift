@@ -91,6 +91,31 @@ import Testing
         }
     }
 
+    @Test(arguments: [0o644, 0o640, 0o604, 0o620, 0o601] as [mode_t])
+    func aKeysFileThatItsModeOpensToOthersIsRefused(mode: mode_t) throws {
+        try withTemporaryDirectory { root throws in
+            try write("seward-key 1 file\nAAAA\n", to: root + "/work", mode: mode)
+            #expect(throws: KeyFileError.exposed(mode: "0" + String(mode, radix: 8))) {
+                try KeyDirectory.keyFileContents(root + "/work")
+            }
+            // remove still knows it as seward's, and another tool's file of the mode is no key.
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
+            try write("another tool's key\n", to: root + "/home", mode: mode)
+            #expect(try KeyDirectory.keyFileContents(root + "/home") == nil)
+        }
+    }
+
+    @Test func aKeysFileOfAnotherUserIsRefused() throws {
+        try withTemporaryDirectory { root throws in
+            try write("seward-key 1 file\nAAAA\n", to: root + "/work")
+            #expect(throws: KeyFileError.otherOwner) {
+                try KeyDirectory.keyFileContents(root + "/work", user: geteuid() + 1)
+            }
+            try write("another tool's key\n", to: root + "/home")
+            #expect(try KeyDirectory.keyFileContents(root + "/home", user: geteuid() + 1) == nil)
+        }
+    }
+
     @Test func aKeysFileIsReadUpToTheBoundAndRefusedPastIt() throws {
         try withTemporaryDirectory { root throws in
             let header = "seward-key 1 file\n"

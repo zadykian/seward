@@ -113,6 +113,16 @@ private struct LoadRefused: Error, CustomStringConvertible {
         }
     }
 
+    @Test func aKeysFileThatItsModeOpensToOthersIsSkippedAndLogged() throws {
+        try withTemporaryDirectory { root throws in
+            let path = try keyFile("work", in: root)
+            try keyFile("home", in: root)
+            #expect(chmod(path, 0o640) == 0)
+            #expect(names(root) == ["home"])
+            #expect(log.events == [.skipped(path: path, reason: "\(KeyFileError.exposed(mode: "0640"))")])
+        }
+    }
+
     @Test(.enabled(if: geteuid() != 0, "root opens a file of any mode"))
     func aFileThatDoesNotOpenIsSkippedAndLogged() throws {
         try withTemporaryDirectory { root throws in
