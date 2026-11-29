@@ -18,14 +18,24 @@ struct KeyDirectory {
 
     /// The contents of the key's file at `path` where it is seward's, or nil for anything else: a
     /// link, a directory or a pipe, which seward never follows or reads, or another tool's file,
-    /// of which it reads no further than the tag. One over `KeyFile.maximumSize` is refused.
-    static func keyFileContents(_ path: String) throws -> Data? {
-        try withRegularFile(path) { descriptor, _ -> Data? in
+    /// of which it reads no further than the tag. One over `KeyFile.maximumSize` is refused, and
+    /// so is one that `user` does not own, or whose mode opens it to the group or to others, as
+    /// ssh refuses a private key. A test gives a `user` of its own.
+    static func keyFileContents(_ path: String, user: uid_t = geteuid()) throws -> Data? {
+        try withRegularFile(path) { descriptor, info -> Data? in
             let limit = KeyFile.maximumSize + 1
             guard let contents = try sewardContents(of: descriptor, path: path, upTo: limit) else { return nil }
+            guard info.st_uid == user else { throw KeyFileError.otherOwner }
+            guard info.st_mode & 0o077 == 0 else { throw KeyFileError.exposed(mode: octal(info.st_mode)) }
             guard contents.count < limit else { throw KeyFileError.tooLarge }
             return contents
         }
+    }
+
+    /// A mode's permission bits as `ls` and `chmod` write them, such as 0644.
+    static func octal(_ mode: mode_t) -> String {
+        let digits = String(mode & 0o7777, radix: 8)
+        return String(repeating: "0", count: max(0, 4 - digits.count)) + digits
     }
 
     /// Whether the regular file at `path` is seward's, by its tag: no byte past the tag's is read,

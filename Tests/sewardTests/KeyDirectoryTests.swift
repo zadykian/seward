@@ -74,7 +74,7 @@ import Testing
     @Test func aFileOfSewardsIsReadAndAnythingElseIsNot() throws {
         try withTemporaryDirectory { root throws in
             let contents = Data("seward-key 1 file\nAAAA\n".utf8)
-            try contents.write(to: URL(fileURLWithPath: root + "/work"))
+            try write(contents, to: root + "/work")
             #expect(try KeyDirectory.keyFileContents(root + "/work") == contents)
             #expect(try KeyDirectory.isSewardFile(root + "/work"))
             try write("-----BEGIN OPENSSH PRIVATE KEY-----\n", to: root + "/home")

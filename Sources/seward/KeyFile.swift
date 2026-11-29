@@ -79,6 +79,9 @@ enum KeyFileError: Error, Equatable, CustomStringConvertible {
     case newer(version: String)
     case damaged(String)
     case tooLarge
+    case otherOwner
+    /// The file's mode, in octal, grants a bit to the group or to others.
+    case exposed(mode: String)
 
     var description: String {
         switch self {
@@ -86,6 +89,8 @@ enum KeyFileError: Error, Equatable, CustomStringConvertible {
         case .newer(let version): "its version, \(version), is newer than this seward reads: update seward"
         case .damaged(let reason): "the key's file is damaged: \(reason)"
         case .tooLarge: "it is over the \(KeyFile.maximumSize) bytes that seward reads of a key's file"
+        case .otherOwner: "another user owns it: seward signs with a key of this user's alone"
+        case .exposed(let mode): "its mode, \(mode), opens the key to other users: `chmod 600` it"
         }
     }
 }

@@ -1,5 +1,7 @@
 import Foundation
 
+@testable import seward
+
 /// Runs `body` with a new directory of the test's own, and removes it after, so that no test
 /// touches the real `~/.ssh`.
 func withTemporaryDirectory<Value>(_ body: (String) throws -> Value) throws -> Value {
@@ -39,9 +41,15 @@ func files(in path: String) throws -> [String: Data] {
     return files
 }
 
-/// Writes `text` as a new file at `path`.
-func write(_ text: String, to path: String) throws {
-    try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+/// Writes `text` as the file at `path`, 0600 as keygen writes a key's file, or of `mode`.
+func write(_ text: String, to path: String, mode: mode_t = 0o600) throws {
+    try write(Data(text.utf8), to: path, mode: mode)
+}
+
+/// Writes `contents` as the file at `path`, 0600 as keygen writes a key's file, or of `mode`.
+func write(_ contents: Data, to path: String, mode: mode_t = 0o600) throws {
+    try contents.write(to: URL(fileURLWithPath: path))
+    guard chmod(path, mode) == 0 else { throw SystemError(path: path, code: errno) }
 }
 
 /// Sets the time that what is at `path` was last modified `seconds` back: a link's own, not its file's.

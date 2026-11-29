@@ -138,7 +138,7 @@ struct ListedKey: Equatable {
             let pub = Cli.run(["keygen", "--store", "file", "work"], context: context).output
             for (name, store) in [("another-mac", Store.enclave), ("broken", Store.file)] {
                 let file = KeyFile(store: store, key: Data(repeating: 7, count: 10))
-                try file.encoded().write(to: URL(fileURLWithPath: root + "/.ssh/" + name))
+                try write(file.encoded(), to: root + "/.ssh/" + name)
             }
             let agent = Agent(context: context, log: log)
             let keys = try listed(by: agent)

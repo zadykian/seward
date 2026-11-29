@@ -24,7 +24,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
     private func keyFile(_ name: String, in root: String, key: String = "key", store: Store = .file) throws -> String {
         try KeyDirectory(path: root + "/.ssh").create()
         let path = root + "/.ssh/" + name
-        try KeyFile(store: store, key: Data(key.utf8)).encoded().write(to: URL(fileURLWithPath: path))
+        try write(KeyFile(store: store, key: Data(key.utf8)).encoded(), to: path)
         return path
     }
 
