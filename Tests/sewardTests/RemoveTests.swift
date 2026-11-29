@@ -87,6 +87,17 @@ import Testing
         }
     }
 
+    @Test func aKeyThatItsModeOpensToOthersIsStillDeleted() throws {
+        try withTemporaryDirectory { root throws in
+            makePairs(in: root)
+            let keys = root + "/.ssh"
+            #expect(chmod(keys + "/work", 0o644) == 0)
+            let outcome = seward(["remove", "--yes", "work"], in: root)
+            #expect(outcome == Outcome(status: .success, output: "removed \(keys)/work.pub\nremoved \(keys)/work\n"))
+            #expect(try names(in: keys) == ["home", "home.pub"])
+        }
+    }
+
     @Test func aKeyWithNoFileIsAFailureThatAsksNothing() throws {
         try withTemporaryDirectory { root throws in
             makePairs(in: root)

@@ -24,7 +24,9 @@ In development. `seward keygen`, `list`, `remove`, `agent` and `--version` run:
 ## Keys
 
 A key's name is up to 251 letters, digits, `.`, `_` and `-`, so that `NAME.pub` fits in a file's
-name. It starts with a letter or a digit, and ends in none of `.pub`, `.sock` and `.lock`.
+name. It starts with a letter or a digit, and ends in none of `.pub`, `.sock` and `.lock`. No
+key takes the name of a file that ssh reads there, in upper or lower case: `config`,
+`known_hosts`, `known_hosts2`, `authorized_keys`, `authorized_keys2`, `environment` and `rc`.
 `keygen` writes the key as `~/.ssh/NAME`, 0600, and its public half as `~/.ssh/NAME.pub`, 0644.
 It makes a missing `~/.ssh`, 0700, and prints the `.pub`'s line.
 
@@ -50,11 +52,14 @@ user, which seward did not write.
 
 `seward list` prints a line for each key file of seward's in `~/.ssh`, known by the first line of
 the file, with no header. A line holds the name, the type, the fingerprint as `ssh-keygen -l`
-prints it, and the store, with a tab between. Any other file is skipped.
+prints it, and the store, with a tab between. Any other file is skipped, and so is a file of
+another user that seward may not read.
 
 A file that does not load, as another Mac's, a damaged one or one of a newer format, has the store
-`error` and `-` for its type and fingerprint. So has a file that cannot be read. Its reason goes to
-the errors' stream, and `list` exits 1 once it has listed every file.
+`error` and `-` for its type and fingerprint. So has a file that cannot be read, and one over
+64 KiB, which no key's file is. So has a key's file that another user owns, or whose mode grants
+a bit to the group or to others. ssh refuses such a private key too, and `chmod 600` mends the mode.
+Its reason goes to the errors' stream, and `list` exits 1 once it has listed every file.
 
 `seward remove NAME` deletes whichever of `~/.ssh/NAME` and `~/.ssh/NAME.pub` exist, once you type
 the name again. `--yes` skips the question. With no terminal and no `--yes`, the call is wrong and
@@ -70,7 +75,8 @@ signs on this Mac. Revoke the key at GitHub and in `authorized_keys`.
 `~/.ssh/seward.lock` first, then binds `~/.ssh/seward.sock`, 0600. It replaces a socket that
 nobody answers on, as a stopped agent leaves. It exits 1 where another agent holds the lock or
 answers on the socket, or where something other than a socket is at its path. It reads the keys at
-each request, so that a new key needs no restart.
+each request, so that a new key needs no restart. It serves no key whose file `list` marks
+`error`, and its log says why.
 
 ssh takes a key from the agent by its `.pub`, in `~/.ssh/config`:
 

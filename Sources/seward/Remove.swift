@@ -22,9 +22,9 @@ enum Remove {
         }
     }
 
-    /// Throws unless the regular file at `path` is a key file of seward's.
+    /// Throws unless the regular file at `path` is a key file of seward's, by its tag alone.
     private static func requireSeward(_ path: String) throws {
-        guard try KeyDirectory.sewardFileContents(path) != nil else { throw RemoveError.notSeward(path) }
+        guard try KeyDirectory.isSewardFile(path) else { throw RemoveError.notSeward(path) }
     }
 
     /// Deletes the files and returns a line for each. A file that is not seward's is never deleted.

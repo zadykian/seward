@@ -16,21 +16,59 @@ struct KeyDirectory {
         return lstat(path, &info) == 0
     }
 
-    /// The contents of the regular file at `path` where it is seward's, up to `limit` bytes, or nil
-    /// for anything else: a link, a directory or a pipe, which seward never follows or reads, or
-    /// another tool's file, of which it reads no further than the tag.
-    static func sewardFileContents(_ path: String, upTo limit: Int = .max) throws -> Data? {
+    /// The contents of the key's file at `path` where it is seward's, or nil for anything else: a
+    /// link, a directory or a pipe, which seward never follows or reads, or another tool's file,
+    /// of which it reads no further than the tag. One over `KeyFile.maximumSize` is refused, and
+    /// so is one that `user` does not own, or whose mode opens it to the group or to others, as
+    /// ssh refuses a private key. A test gives a `user` of its own.
+    static func keyFileContents(_ path: String, user: uid_t = geteuid()) throws -> Data? {
+        try withRegularFile(path) { descriptor, info -> Data? in
+            let limit = KeyFile.maximumSize + 1
+            guard let contents = try sewardContents(of: descriptor, path: path, upTo: limit) else { return nil }
+            guard info.st_uid == user else { throw KeyFileError.otherOwner }
+            guard info.st_mode & 0o077 == 0 else { throw KeyFileError.exposed(mode: octal(info.st_mode)) }
+            guard contents.count < limit else { throw KeyFileError.tooLarge }
+            return contents
+        }
+    }
+
+    /// A mode's permission bits as `ls` and `chmod` write them, such as 0644.
+    static func octal(_ mode: mode_t) -> String {
+        let digits = String(mode & 0o7777, radix: 8)
+        return String(repeating: "0", count: max(0, 4 - digits.count)) + digits
+    }
+
+    /// Whether the regular file at `path` is seward's, by its tag: no byte past the tag's is read,
+    /// so a file of any size answers.
+    static func isSewardFile(_ path: String) throws -> Bool {
+        let tag = try withRegularFile(path) { descriptor, _ -> Data? in
+            try sewardContents(of: descriptor, path: path, upTo: KeyFile.tag.utf8.count + 1)
+        }
+        return tag != nil
+    }
+
+    /// Runs `body` on the regular file at `path`, opened to read, with what the system says of it,
+    /// or returns nil for anything else, and for a file of another user that does not open.
+    private static func withRegularFile<Value>(
+        _ path: String, _ body: (Int32, stat) throws -> Value?
+    ) throws -> Value? {
         var info = stat()
         guard lstat(path, &info) == 0 else { throw SystemError(path: path, code: errno) }
         guard info.st_mode & S_IFMT == S_IFREG else { return nil }
         // Opened by the descriptor, so that a link or a pipe swapped in since lstat is not followed or
         // waited on, and every failure is the system's, with its errno.
         let descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
-        guard descriptor >= 0 else { throw SystemError(path: path, code: errno) }
+        guard descriptor >= 0 else {
+            let code = errno
+            // Another user's file that this one may not read is another tool's: seward's are the
+            // user's own.
+            if code == EACCES && info.st_uid != geteuid() { return nil }
+            throw SystemError(path: path, code: code)
+        }
         defer { close(descriptor) }
         guard fstat(descriptor, &info) == 0 else { throw SystemError(path: path, code: errno) }
         guard info.st_mode & S_IFMT == S_IFREG else { return nil }
-        return try sewardContents(of: descriptor, path: path, upTo: limit)
+        return try body(descriptor, info)
     }
 
     /// What is left of `descriptor`, up to `limit` bytes, where it starts with seward's tag, or nil

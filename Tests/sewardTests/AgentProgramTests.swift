@@ -20,7 +20,7 @@ import Testing
         try withAgent { home, agent in
             let broken = home.path + "/.ssh/broken"
             let damaged = KeyFile(store: .file, key: Data(repeating: 7, count: 10))
-            try damaged.encoded().write(to: URL(fileURLWithPath: broken))
+            try write(damaged.encoded(), to: broken)
             let listed = try home.run("/usr/bin/ssh-add", ["-L"], environment: ["SSH_AUTH_SOCK": home.socket])
             let publicKey = try String(contentsOfFile: home.path + "/.ssh/work.pub", encoding: .utf8)
             #expect(listed.status == 0, "\(listed.errors)")

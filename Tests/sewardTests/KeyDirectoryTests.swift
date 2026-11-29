@@ -74,19 +74,58 @@ import Testing
     @Test func aFileOfSewardsIsReadAndAnythingElseIsNot() throws {
         try withTemporaryDirectory { root throws in
             let contents = Data("seward-key 1 file\nAAAA\n".utf8)
-            try contents.write(to: URL(fileURLWithPath: root + "/work"))
-            #expect(try KeyDirectory.sewardFileContents(root + "/work") == contents)
-            #expect(try KeyDirectory.sewardFileContents(root + "/work", upTo: 12) == contents.prefix(12))
+            try write(contents, to: root + "/work")
+            #expect(try KeyDirectory.keyFileContents(root + "/work") == contents)
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
             try write("-----BEGIN OPENSSH PRIVATE KEY-----\n", to: root + "/home")
-            #expect(try KeyDirectory.sewardFileContents(root + "/home") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/home") == nil)
+            #expect(try KeyDirectory.isSewardFile(root + "/home") == false)
             #expect(mkdir(root + "/folder", 0o700) == 0)
-            #expect(try KeyDirectory.sewardFileContents(root + "/folder") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/folder") == nil)
             #expect(symlink(root + "/work", root + "/link") == 0 && symlink(root + "/none", root + "/broken") == 0)
-            #expect(try KeyDirectory.sewardFileContents(root + "/link") == nil)
-            #expect(try KeyDirectory.sewardFileContents(root + "/broken") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/link") == nil)
+            #expect(try KeyDirectory.keyFileContents(root + "/broken") == nil)
             #expect(throws: SystemError(path: root + "/none", code: ENOENT)) {
-                try KeyDirectory.sewardFileContents(root + "/none")
+                try KeyDirectory.keyFileContents(root + "/none")
             }
+        }
+    }
+
+    @Test(arguments: [0o644, 0o640, 0o604, 0o620, 0o601] as [mode_t])
+    func aKeysFileThatItsModeOpensToOthersIsRefused(mode: mode_t) throws {
+        try withTemporaryDirectory { root throws in
+            try write("seward-key 1 file\nAAAA\n", to: root + "/work", mode: mode)
+            #expect(throws: KeyFileError.exposed(mode: "0" + String(mode, radix: 8))) {
+                try KeyDirectory.keyFileContents(root + "/work")
+            }
+            // remove still knows it as seward's, and another tool's file of the mode is no key.
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
+            try write("another tool's key\n", to: root + "/home", mode: mode)
+            #expect(try KeyDirectory.keyFileContents(root + "/home") == nil)
+        }
+    }
+
+    @Test func aKeysFileOfAnotherUserIsRefused() throws {
+        try withTemporaryDirectory { root throws in
+            try write("seward-key 1 file\nAAAA\n", to: root + "/work")
+            #expect(throws: KeyFileError.otherOwner) {
+                try KeyDirectory.keyFileContents(root + "/work", user: geteuid() + 1)
+            }
+            try write("another tool's key\n", to: root + "/home")
+            #expect(try KeyDirectory.keyFileContents(root + "/home", user: geteuid() + 1) == nil)
+        }
+    }
+
+    @Test func aKeysFileIsReadUpToTheBoundAndRefusedPastIt() throws {
+        try withTemporaryDirectory { root throws in
+            let header = "seward-key 1 file\n"
+            let atBound = header + String(repeating: "k", count: KeyFile.maximumSize - header.count)
+            try write(atBound, to: root + "/work")
+            #expect(try KeyDirectory.keyFileContents(root + "/work") == Data(atBound.utf8))
+            try write(atBound + "k", to: root + "/work")
+            #expect(throws: KeyFileError.tooLarge) { try KeyDirectory.keyFileContents(root + "/work") }
+            // remove reads the tag alone, so a file of any size is still seward's to it.
+            #expect(try KeyDirectory.isSewardFile(root + "/work"))
         }
     }
 
@@ -107,12 +146,20 @@ import Testing
     }
 
     @Test(.enabled(if: geteuid() != 0, "root reads every file"))
+    func anotherUsersFileThatDoesNotOpenIsNoKeyOfSewards() throws {
+        // root's alone to read on every Mac, as a key that `sudo ssh-keygen` left in `~/.ssh` is.
+        let path = "/etc/master.passwd"
+        #expect(try KeyDirectory.keyFileContents(path) == nil)
+        #expect(try KeyDirectory.isSewardFile(path) == false)
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "root reads every file"))
     func aFileThatCannotBeReadThrowsItsReason() throws {
         try withTemporaryDirectory { root throws in
             try Data("contents\n".utf8).write(to: URL(fileURLWithPath: root + "/work"))
             #expect(chmod(root + "/work", 0) == 0)
             #expect(throws: SystemError(path: root + "/work", code: EACCES)) {
-                try KeyDirectory.sewardFileContents(root + "/work")
+                try KeyDirectory.keyFileContents(root + "/work")
             }
         }
     }

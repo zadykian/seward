@@ -76,6 +76,28 @@ import Testing
         }
     }
 
+    @Test func aKeysFileOverTheBoundIsNotReadWholeAndHasTheStoreError() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            try FileManager.default.createDirectory(atPath: keys, withIntermediateDirectories: false)
+            try write("seward-key 1 file\n" + String(repeating: "k", count: KeyFile.maximumSize), to: keys + "/big")
+            let outcome = seward(["list"], in: root)
+            let errors = "seward: \(keys)/big: \(KeyFileError.tooLarge)\n"
+            #expect(outcome == Outcome(status: .failure, output: "big\t-\t-\terror\n", errors: errors))
+        }
+    }
+
+    @Test func aKeysFileThatItsModeOpensToOthersHasTheStoreError() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            _ = seward(["keygen", "--store", "file", "open"], in: root)
+            #expect(chmod(keys + "/open", 0o644) == 0)
+            let outcome = seward(["list"], in: root)
+            let errors = "seward: \(keys)/open: \(KeyFileError.exposed(mode: "0644"))\n"
+            #expect(outcome == Outcome(status: .failure, output: "open\t-\t-\terror\n", errors: errors))
+        }
+    }
+
     @Test(.enabled(if: geteuid() != 0, "root reads every file"))
     func aFileThatCannotBeReadHasTheStoreErrorAndListExitsOne() throws {
         try withTemporaryDirectory { root throws in

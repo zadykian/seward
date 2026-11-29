@@ -41,14 +41,14 @@ enum Keygen {
     /// The key of a file in place whose `.pub` is missing. Its own store holds it, whatever
     /// `--store` says.
     private static func loadKeyInPlace(_ path: String, name: KeyName, context: Context) throws -> SigningKey {
-        guard let contents = try KeyDirectory.sewardFileContents(path) else { throw KeygenError.notSeward(path) }
-        if KeyDirectory.exists(context.keys.publicKeyPath(name)) {
-            throw KeygenError.pairInPlace(path, name)
-        }
         let file: KeyFile
         do {
+            guard let contents = try KeyDirectory.keyFileContents(path) else { throw KeygenError.notSeward(path) }
+            if KeyDirectory.exists(context.keys.publicKeyPath(name)) {
+                throw KeygenError.pairInPlace(path, name)
+            }
             file = try KeyFile.decode(contents)
-        } catch {
+        } catch let error as KeyFileError {
             throw KeygenError.unreadable(path, "\(error)")
         }
         do {

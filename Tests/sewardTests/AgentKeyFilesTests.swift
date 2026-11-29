@@ -24,7 +24,7 @@ private struct LoadRefused: Error, CustomStringConvertible {
     private func keyFile(_ name: String, in root: String, key: String = "key", store: Store = .file) throws -> String {
         try KeyDirectory(path: root + "/.ssh").create()
         let path = root + "/.ssh/" + name
-        try KeyFile(store: store, key: Data(key.utf8)).encoded().write(to: URL(fileURLWithPath: path))
+        try write(KeyFile(store: store, key: Data(key.utf8)).encoded(), to: path)
         return path
     }
 
@@ -101,15 +101,25 @@ private struct LoadRefused: Error, CustomStringConvertible {
             // No key's file is this long, so one at the bound reads and is damaged, and one past it
             // does not read.
             let header = "seward-key 1 file\n"
-            try write(header + String(repeating: "k", count: AgentKeyFiles.maximumSize - header.count), to: path)
+            try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count), to: path)
             _ = names(root)
-            try write(header + String(repeating: "k", count: AgentKeyFiles.maximumSize - header.count + 1), to: path)
+            try write(header + String(repeating: "k", count: KeyFile.maximumSize - header.count + 1), to: path)
             #expect(names(root).isEmpty)
             #expect(
                 log.events == [
                     .skipped(path: path, reason: "\(KeyFileError.damaged("its second line is no key in base64"))"),
-                    .skipped(path: path, reason: "\(AgentKeyFileError.tooLarge)"),
+                    .skipped(path: path, reason: "\(KeyFileError.tooLarge)"),
                 ])
+        }
+    }
+
+    @Test func aKeysFileThatItsModeOpensToOthersIsSkippedAndLogged() throws {
+        try withTemporaryDirectory { root throws in
+            let path = try keyFile("work", in: root)
+            try keyFile("home", in: root)
+            #expect(chmod(path, 0o640) == 0)
+            #expect(names(root) == ["home"])
+            #expect(log.events == [.skipped(path: path, reason: "\(KeyFileError.exposed(mode: "0640"))")])
         }
     }
 

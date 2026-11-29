@@ -126,6 +126,19 @@ import Testing
         }
     }
 
+    @Test func aKeyAloneThatItsModeOpensToOthersGetsNoPublicKey() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            _ = keygen(["--store", "file", "work"], in: root)
+            #expect(unlink(keys + "/work.pub") == 0)
+            #expect(chmod(keys + "/work", 0o644) == 0)
+            let outcome = keygen(["work"], in: root)
+            let errors = "seward: \(keys)/work: \(KeyFileError.exposed(mode: "0644"))\n"
+            #expect(outcome == Outcome(status: .failure, errors: errors))
+            #expect(try names(in: keys) == ["work"])
+        }
+    }
+
     @Test func aPairInPlaceStaysAndKeygenSaysToRemoveIt() throws {
         try withTemporaryDirectory { root throws in
             let keys = root + "/.ssh"
