@@ -24,7 +24,9 @@ In development. `seward keygen`, `list`, `remove`, `agent` and `--version` run:
 ## Keys
 
 A key's name is up to 251 letters, digits, `.`, `_` and `-`, so that `NAME.pub` fits in a file's
-name. It starts with a letter or a digit, and ends in none of `.pub`, `.sock` and `.lock`.
+name. It starts with a letter or a digit, and ends in none of `.pub`, `.sock` and `.lock`. No
+key takes the name of a file that ssh reads there, in upper or lower case: `config`,
+`known_hosts`, `known_hosts2`, `authorized_keys`, `authorized_keys2`, `environment` and `rc`.
 `keygen` writes the key as `~/.ssh/NAME`, 0600, and its public half as `~/.ssh/NAME.pub`, 0644.
 It makes a missing `~/.ssh`, 0700, and prints the `.pub`'s line.
 
