@@ -102,7 +102,8 @@ log show --predicate 'subsystem == "seward"'
 ```
 
 The unified log holds every line. Standard error loses one that it cannot take at once, as a pipe
-that nobody reads cannot, so that no signature waits for it.
+that nobody reads cannot, so that no signature waits for it. Started with standard input, output
+or error closed, the agent opens `/dev/null` in its place, so that no connection takes its number.
 
 ## Build and test
 
