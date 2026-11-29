@@ -101,6 +101,9 @@ agent's lines go to standard error and to the unified log:
 log show --predicate 'subsystem == "seward"'
 ```
 
+The unified log holds every line. Standard error loses one that it cannot take at once, as a pipe
+that nobody reads cannot, so that no signature waits for it.
+
 ## Build and test
 
 seward is a Swift package for macOS 26 or later, on arm64, with no dependency. It needs Xcode 26.6
