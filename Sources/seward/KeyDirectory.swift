@@ -38,7 +38,7 @@ struct KeyDirectory {
     }
 
     /// Runs `body` on the regular file at `path`, opened to read, with what the system says of it,
-    /// or returns nil for anything else.
+    /// or returns nil for anything else, and for a file of another user that does not open.
     private static func withRegularFile<Value>(
         _ path: String, _ body: (Int32, stat) throws -> Value?
     ) throws -> Value? {
@@ -48,7 +48,13 @@ struct KeyDirectory {
         // Opened by the descriptor, so that a link or a pipe swapped in since lstat is not followed or
         // waited on, and every failure is the system's, with its errno.
         let descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
-        guard descriptor >= 0 else { throw SystemError(path: path, code: errno) }
+        guard descriptor >= 0 else {
+            let code = errno
+            // Another user's file that this one may not read is another tool's: seward's are the
+            // user's own.
+            if code == EACCES && info.st_uid != geteuid() { return nil }
+            throw SystemError(path: path, code: code)
+        }
         defer { close(descriptor) }
         guard fstat(descriptor, &info) == 0 else { throw SystemError(path: path, code: errno) }
         guard info.st_mode & S_IFMT == S_IFREG else { return nil }

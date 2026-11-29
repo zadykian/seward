@@ -121,6 +121,14 @@ import Testing
     }
 
     @Test(.enabled(if: geteuid() != 0, "root reads every file"))
+    func anotherUsersFileThatDoesNotOpenIsNoKeyOfSewards() throws {
+        // root's alone to read on every Mac, as a key that `sudo ssh-keygen` left in `~/.ssh` is.
+        let path = "/etc/master.passwd"
+        #expect(try KeyDirectory.keyFileContents(path) == nil)
+        #expect(try KeyDirectory.isSewardFile(path) == false)
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "root reads every file"))
     func aFileThatCannotBeReadThrowsItsReason() throws {
         try withTemporaryDirectory { root throws in
             try Data("contents\n".utf8).write(to: URL(fileURLWithPath: root + "/work"))

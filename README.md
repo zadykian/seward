@@ -52,7 +52,8 @@ user, which seward did not write.
 
 `seward list` prints a line for each key file of seward's in `~/.ssh`, known by the first line of
 the file, with no header. A line holds the name, the type, the fingerprint as `ssh-keygen -l`
-prints it, and the store, with a tab between. Any other file is skipped.
+prints it, and the store, with a tab between. Any other file is skipped, and so is a file of
+another user that seward may not read.
 
 A file that does not load, as another Mac's, a damaged one or one of a newer format, has the store
 `error` and `-` for its type and fingerprint. So has a file that cannot be read, and one over
