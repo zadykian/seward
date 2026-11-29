@@ -114,6 +114,21 @@ struct KeyDirectory {
         }
     }
 
+    /// Throws where the directory exists and is not `user`'s alone to write to: whoever else
+    /// writes there replaces a key's file, the lock or the socket, whatever their own modes are.
+    /// A missing one passes, as `create` makes it. A test gives a `user` of its own.
+    func requireOwn(user: uid_t = geteuid()) throws {
+        var info = stat()
+        guard stat(path, &info) == 0 else {
+            if errno == ENOENT { return }
+            throw SystemError(path: path, code: errno)
+        }
+        guard info.st_uid == user else { throw KeyDirectoryError.otherOwner(path) }
+        guard info.st_mode & 0o022 == 0 else {
+            throw KeyDirectoryError.writable(path, mode: Self.octal(info.st_mode))
+        }
+    }
+
     /// The start of a file's name that `writeNew` writes before it links it: no key's name starts so.
     static let temporaryPrefix = ".seward-"
 
@@ -146,6 +161,22 @@ struct KeyDirectory {
         guard fchmod(descriptor, mode) == 0 else { throw SystemError(path: temporary, code: errno) }
         try handle.synchronize()
         guard link(temporary, target) == 0 else { throw SystemError(path: target, code: errno) }
+    }
+}
+
+/// Why seward writes no file to the keys' directory and serves none from it.
+enum KeyDirectoryError: Error, Equatable, CustomStringConvertible {
+    case otherOwner(String)
+    /// The directory's mode, in octal, lets the group or others write to it.
+    case writable(String, mode: String)
+
+    var description: String {
+        switch self {
+        case .otherOwner(let path):
+            "\(path) is another user's: seward keeps its keys and its socket in a directory of this user's"
+        case let .writable(path, mode):
+            "\(path): its mode, \(mode), lets other users replace a key or the socket there: `chmod go-w` it"
+        }
     }
 }
 

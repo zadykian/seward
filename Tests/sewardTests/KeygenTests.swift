@@ -139,6 +139,20 @@ import Testing
         }
     }
 
+    @Test func aDirectoryThatOthersMayWriteToGetsNoKey() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            #expect(mkdir(keys, 0o700) == 0)
+            #expect(chmod(keys, 0o770) == 0)
+            let enclave = RecordingEnclave()
+            let outcome = keygen(["work"], in: root, enclave: enclave)
+            let errors = "seward: \(KeyDirectoryError.writable(keys, mode: "0770"))\n"
+            #expect(outcome == Outcome(status: .failure, errors: errors))
+            #expect(try names(in: keys).isEmpty)
+            #expect(enclave.accesses.isEmpty)
+        }
+    }
+
     @Test func aPairInPlaceStaysAndKeygenSaysToRemoveIt() throws {
         try withTemporaryDirectory { root throws in
             let keys = root + "/.ssh"

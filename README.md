@@ -28,7 +28,9 @@ name. It starts with a letter or a digit, and ends in none of `.pub`, `.sock` an
 key takes the name of a file that ssh reads there, in upper or lower case: `config`,
 `known_hosts`, `known_hosts2`, `authorized_keys`, `authorized_keys2`, `environment` and `rc`.
 `keygen` writes the key as `~/.ssh/NAME`, 0600, and its public half as `~/.ssh/NAME.pub`, 0644.
-It makes a missing `~/.ssh`, 0700, and prints the `.pub`'s line.
+It makes a missing `~/.ssh`, 0700, and prints the `.pub`'s line. It writes nothing and exits 1
+where another user owns `~/.ssh`, or where its mode lets the group or others write there. They
+could then replace a key, and `chmod go-w ~/.ssh` mends the mode.
 
 `seward keygen --store enclave|file NAME` picks where the key lives:
 
@@ -77,7 +79,8 @@ signs on this Mac. Revoke the key at GitHub and in `authorized_keys`.
 `seward agent` serves the keys to ssh until a signal stops it. It takes a lock on
 `~/.ssh/seward.lock` first, then binds `~/.ssh/seward.sock`, 0600. It replaces a socket that
 nobody answers on, as a stopped agent leaves. It exits 1 where another agent holds the lock or
-answers on the socket, or where something other than a socket is at its path. It reads the keys at
+answers on the socket, or where something other than a socket is at its path. So it does where
+`~/.ssh` is not the user's alone to write to, as keygen refuses it. It reads the keys at
 each request, so that a new key needs no restart. It serves no key whose file `list` marks
 `error`, and its log says why.
 
