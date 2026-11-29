@@ -22,9 +22,18 @@ enum Remove {
         }
     }
 
-    /// Throws unless the regular file at `path` is a key file of seward's, by its tag alone.
-    private static func requireSeward(_ path: String) throws {
-        guard try KeyDirectory.isSewardFile(path) else { throw RemoveError.notSeward(path) }
+    /// Throws unless what `name` has is seward's to delete: the key's file by its tag alone, with
+    /// the `.pub` beside it, or a `.pub` with no key's file by the line that keygen writes.
+    private static func requireSeward(_ name: KeyName, hasKey: Bool, keys: KeyDirectory) throws {
+        if hasKey {
+            guard try KeyDirectory.isSewardFile(keys.keyPath(name)) else {
+                throw RemoveError.notSeward(keys.keyPath(name))
+            }
+        } else {
+            guard try keys.holdsSewardPublicKey(name) else {
+                throw RemoveError.publicKeyNotSeward(keys.publicKeyPath(name))
+            }
+        }
     }
 
     /// Deletes the files and returns a line for each. A file that is not seward's is never deleted.
@@ -34,7 +43,7 @@ enum Remove {
         let hasKey = KeyDirectory.exists(keyPath)
         let hasPublicKey = KeyDirectory.exists(publicKeyPath)
         guard hasKey || hasPublicKey else { throw RemoveError.missing(call.name) }
-        if hasKey { try requireSeward(keyPath) }
+        try requireSeward(call.name, hasKey: hasKey, keys: context.keys)
         // The `.pub` goes first, so that a run cut short leaves the key alone, which keygen mends.
         let paths = (hasPublicKey ? [publicKeyPath] : []) + (hasKey ? [keyPath] : [])
         if !call.confirmed {
@@ -47,7 +56,7 @@ enum Remove {
             let answer = context.prompt.ask(question)?.trimmingCharacters(in: .whitespacesAndNewlines)
             guard answer == call.name.value else { throw RemoveError.notConfirmed }
             // The file may have been replaced while the person typed.
-            if hasKey { try requireSeward(keyPath) }
+            try requireSeward(call.name, hasKey: hasKey, keys: context.keys)
         }
         var output = ""
         for path in paths {
@@ -62,12 +71,15 @@ enum Remove {
 enum RemoveError: Error, Equatable, CustomStringConvertible {
     case missing(KeyName)
     case notSeward(String)
+    case publicKeyNotSeward(String)
     case notConfirmed
 
     var description: String {
         switch self {
         case .missing(let name): "no key is named \(name): neither its file nor its .pub exists"
         case .notSeward(let path): "\(path) is not a key of seward's: it stays, and so does its .pub"
+        case .publicKeyNotSeward(let path):
+            "\(path) has no key's file beside it and is not a .pub that seward wrote: it stays"
         case .notConfirmed: "the name was not typed again: nothing is deleted"
         }
     }

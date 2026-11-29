@@ -41,7 +41,9 @@ The key's file is a line `seward-key VERSION STORE`, then the key in base64. A r
 every earlier version, and refuses a newer one by its number.
 
 Where the key exists alone, keygen writes its `.pub` from it. It changes nothing and exits 1
-where both exist, where `~/.ssh/NAME` is not seward's, or where the `.pub` exists alone.
+where both exist, where `~/.ssh/NAME` is not seward's, or where the `.pub` exists alone. A `.pub`
+alone that seward did not write is another tool's, whose key lives elsewhere: keygen says to move
+it, and names `seward remove` for one of its own.
 
 keygen writes each file as `~/.ssh/.seward-UUID` first, then links it in place. A run cut short
 can leave one, which may hold the key. The next keygen that writes a file removes one over a
@@ -64,7 +66,8 @@ Its reason goes to the errors' stream, and `list` exits 1 once it has listed eve
 `seward remove NAME` deletes whichever of `~/.ssh/NAME` and `~/.ssh/NAME.pub` exist, once you type
 the name again. `--yes` skips the question. With no terminal and no `--yes`, the call is wrong and
 exits 2. It exits 1 and deletes nothing where neither file exists, or where `~/.ssh/NAME` is not
-seward's.
+seward's. Where the `.pub` exists alone, it deletes one that seward wrote, which holds keygen's
+line with the name as its comment, and no other.
 
 Deleting the file removes that copy alone: any other copy of the file, a backup's included, still
 signs on this Mac. Revoke the key at GitHub and in `authorized_keys`.

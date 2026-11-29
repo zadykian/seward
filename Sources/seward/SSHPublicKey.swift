@@ -26,4 +26,18 @@ struct SSHPublicKey: Equatable {
     func line(comment: String) -> String {
         "\(Self.type) \(blob.base64EncodedString()) \(comment)\n"
     }
+
+    /// The point's length in bytes: 4, then the two coordinates of 32 each.
+    static let pointLength = 65
+    /// No line that seward writes is longer: the type, the blob and a name of the longest.
+    static let longestLine = 512
+
+    /// Whether `contents` is a `.pub` as seward writes it for the key `comment`: the one line that
+    /// the point at its blob's end gives again, byte for byte. Another tool's comment is no name.
+    static func isLine(_ contents: String, comment: String) -> Bool {
+        let words = contents.split(separator: " ", omittingEmptySubsequences: false)
+        guard words.count == 3, let blob = Data(base64Encoded: String(words[1])), blob.count >= pointLength
+        else { return false }
+        return SSHPublicKey(point: Data(blob.suffix(pointLength))).line(comment: comment) == contents
+    }
 }

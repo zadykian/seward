@@ -151,14 +151,28 @@ import Testing
         }
     }
 
-    @Test func aPublicKeyAloneStaysAndKeygenSaysToRemoveIt() throws {
+    @Test func aPublicKeyOfSewardsAloneStaysAndKeygenSaysToRemoveIt() throws {
         try withTemporaryDirectory { root throws in
             let keys = root + "/.ssh"
-            #expect(mkdir(keys, 0o700) == 0)
-            try write("ecdsa-sha2-nistp256 AAAA work\n", to: keys + "/work.pub")
+            _ = keygen(["--store", "file", "work"], in: root)
+            #expect(unlink(keys + "/work") == 0)
             let before = try files(in: keys)
             let outcome = keygen(["work"], in: root)
             let errors = "seward: \(keys)/work.pub exists with no key: `seward remove work` deletes it\n"
+            #expect(outcome == Outcome(status: .failure, errors: errors))
+            #expect(try files(in: keys) == before)
+        }
+    }
+
+    @Test func aPublicKeyAloneThatSewardDidNotWriteStaysAndKeygenSaysToMoveIt() throws {
+        try withTemporaryDirectory { root throws in
+            let keys = root + "/.ssh"
+            #expect(mkdir(keys, 0o700) == 0)
+            // As ssh-keygen leaves it where the private half lives elsewhere, on a token or another Mac.
+            try write("ecdsa-sha2-nistp256 AAAA me@mac\n", to: keys + "/work.pub")
+            let before = try files(in: keys)
+            let outcome = keygen(["work"], in: root)
+            let errors = "seward: \(KeygenError.notSeward(keys + "/work.pub"))\n"
             #expect(outcome == Outcome(status: .failure, errors: errors))
             #expect(try files(in: keys) == before)
         }

@@ -32,6 +32,17 @@ struct KeyDirectory {
         }
     }
 
+    /// Whether the `.pub` of `name` is a file that seward wrote: a regular file that holds its
+    /// line for the name and nothing more. Another tool's `.pub` is not, whatever key it holds.
+    func holdsSewardPublicKey(_ name: KeyName) throws -> Bool {
+        let path = publicKeyPath(name)
+        let contents = try Self.withRegularFile(path) { descriptor, _ -> Data? in
+            try Self.bytes(of: descriptor, path: path, upTo: SSHPublicKey.longestLine)
+        }
+        guard let contents, let line = String(data: contents, encoding: .utf8) else { return false }
+        return SSHPublicKey.isLine(line, comment: name.value)
+    }
+
     /// A mode's permission bits as `ls` and `chmod` write them, such as 0644.
     static func octal(_ mode: mode_t) -> String {
         let digits = String(mode & 0o7777, radix: 8)
