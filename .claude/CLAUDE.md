@@ -53,8 +53,10 @@ The gates are `swiftlint`, `compile`, `shell`, `vale`, `rumdl`, `actionlint`, `z
 
 ## Commits
 
-Commits and pull requests follow the
-[atomic-commits](https://github.com/zadykian/toolkit/blob/main/skills/atomic-commits/SKILL.md)
+Commits follow the
+[commits](https://github.com/zadykian/toolkit/blob/main/skills/commits/SKILL.md)
+skill, and pull requests the
+[pull-requests](https://github.com/zadykian/toolkit/blob/main/skills/pull-requests/SKILL.md)
 skill. Commits are signed. Prose follows the
 [writing](https://github.com/zadykian/toolkit/blob/main/skills/writing/SKILL.md) skill, which
 `make vale` and `make rumdl` check.
