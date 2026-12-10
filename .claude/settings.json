@@ -63,7 +63,7 @@
       "source": {
         "source": "github",
         "repo": "zadykian/toolkit",
-        "ref": "v7.3.0"
+        "ref": "v9.0.0"
       },
       "autoUpdate": true
     }
